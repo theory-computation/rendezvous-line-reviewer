@@ -4,24 +4,26 @@ This certificate verifies the 40 rows of the systematic construction table. It i
 
 ## Reproduction
 
-Use 64-bit Linux or WSL with Python 3.11 or later, GCC with C++17 and 128-bit integers, XZ Utils and GNU coreutils. Allow 4 GiB of available memory and an executable temporary directory. Download both ZIPs from the [systematic-001 release](https://github.com/theory-computation/rendezvous-line-reviewer/releases/tag/systematic-001) into an empty directory. With curl and unzip, the full procedure is
+Use 64-bit Linux or WSL with Git, Python 3.11 or later, GCC with C++17 and 128-bit integers, XZ Utils, GNU coreutils and cmp. Allow 4 GiB of available memory and an executable temporary directory. To download the systematic certificate, run
 
 ```sh
 set -eu
-base=https://github.com/theory-computation/rendezvous-line-reviewer/releases/download/systematic-001
-for part in 08-45 46-47
-do
-    file=systematic-001-$part.zip
-    curl -fL "$base/$file" -o "$file"
-    unzip -q "$file"
-done
+git clone --depth 1 --filter=blob:none --sparse https://github.com/theory-computation/rendezvous-line-reviewer.git
+cd rendezvous-line-reviewer
+git sparse-checkout set upper-bound/systematic-001
 cd upper-bound/systematic-001
-sha256sum -c SHA256SUMS
+```
+
+From this directory, verify the files and reproduce the table offline.
+
+```sh
+set -eu
+sha256sum -c --strict SHA256SUMS
 python3 -I verify.py > verified.tsv
 cmp verified.tsv table.tsv
 ```
 
-If already extracted, start at the checksum command in this directory. The first ZIP contains the verifier and data through 45. The second adds only the last two files. No other repository files are used. To check one row, run e.g. `python3 -I verify.py 47`. Leave assertions enabled. Failure gives a nonzero exit status.
+A successful run exits with status zero and `cmp` prints nothing. To check one row, run e.g. `python3 -I verify.py 47`. Leave assertions enabled. The verifier reads the parts in order, so no manual assembly or separate download is needed.
 
 The last exact result is
 `32887989681675804482993871/7737125064004196613509758 < 4.25067314`.
@@ -34,7 +36,9 @@ Optionally run `python3 plot.py` with NumPy and Matplotlib to produce `Systemati
 
 ## Witnesses
 
-The file `data/DD.xz` is an XZ stream for the two-digit dimension DD. Its decompressed contents have no header. For K rows there are 24K bytes through d = 45 and 32K bytes thereafter. Each column consists of eight consecutive planes of K bytes. For zero-based row i and column j, byte i of plane 8j + z contributes that byte times 256^z, for z = 0,…,7.
+Each two-digit dimension DD has one XZ stream. For 08 through 38 it is `data/DD.xz`. For 39 through 47 the verifier concatenates `data/DD.xz.000`, `data/DD.xz.001`, … in numeric order to recover that stream. Each part except the last is 8 MiB. Decompression starts as the verifier streams the parts in order.
+
+The decompressed contents have no header. For K rows there are 24K bytes through d = 45 and 32K bytes thereafter. Each column consists of eight consecutive planes of K bytes. For zero-based row i and column j, byte i of plane 8j + z contributes that byte times 256^z, for z = 0,…,7.
 
 * Through 45 the columns are word difference, original count, final count.
 * At 46 and 47 the columns are high and low word differences, original count, final count. Concatenate the high 64 bits before the low 64 bits.

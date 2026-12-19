@@ -21,9 +21,18 @@ def display(x, up):
     return "%d.%08d" % divmod(u, 10**8)
 
 def check(exe, d, row):
-    with sp.Popen(["xz", "-dc", root / "data" / f"{d:02}.xz"], stdout=sp.PIPE) as xz:
+    path = root / "data" / f"{d:02}.xz"
+    if path.is_file():
+        parts = [path]
+    else:
+        parts = sorted(path.parent.glob(path.name + ".*"))
+        assert parts and parts == [Path(f"{path}.{i:03}") for i in range(len(parts))]
+    with sp.Popen(["cat", *parts], stdout=sp.PIPE) as cat, sp.Popen(
+        ["xz", "-dc"], stdin=cat.stdout, stdout=sp.PIPE
+    ) as xz:
+        cat.stdout.close()
         out = sp.check_output([exe, str(d), row[1]], stdin=xz.stdout)
-        assert xz.wait() == 0
+        assert xz.wait() == 0 and cat.wait() == 0
     if args.raw:
         import sys
         print(d, out.decode().strip(), file=sys.stderr, flush=True)
